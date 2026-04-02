@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Incident Investigator | SOC Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🛡️</span>
+                <h1>AI Incident Investigator</h1>
+            </div>
+            <div class="header-status">
+                <span id="api-status" class="status-badge status-checking">Checking API...</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Input Panel (Left Sidebar) -->
+            <aside class="input-panel">
+                <div class="panel-header">
+                    <h2>📥 Alert Input</h2>
+                </div>
+                
+                <div class="panel-content">
+                    <div class="input-controls">
+                        <button id="load-sample-btn" class="btn btn-secondary">
+                            📂 Load Sample Alerts
+                        </button>
+                        <button id="clear-btn" class="btn btn-outline">
+                            🗑️ Clear
+                        </button>
+                    </div>
+                    
+                    <div class="textarea-container">
+                        <label for="alerts-input">Paste JSON Alerts:</label>
+                        <textarea 
+                            id="alerts-input" 
+                            placeholder='[
+  {
+    "alert_id": "A001",
+    "timestamp": "2024-06-01T10:23:00",
+    "source_ip": "192.168.1.105",
+    "destination_ip": "10.0.0.1",
+    "event_type": "Failed Login",
+    "severity": "High",
+    "description": "Failed SSH login attempt",
+    "hostname": "server-01",
+    "user": "admin",
+    "process": "sshd",
+    "raw_log": "..."
+  }
+]'></textarea>
+                        <div class="input-stats">
+                            <span id="alert-count">0 alerts</span>
+                            <span id="char-count">0 chars</span>
+                        </div>
+                    </div>
+                    
+                    <button id="investigate-btn" class="btn btn-primary btn-large">
+                        <span class="btn-text">🔍 Investigate</span>
+                        <span class="btn-spinner hidden">
+                            <span class="spinner"></span>
+                            Analyzing...
+                        </span>
+                    </button>
+                    
+                    <div id="processing-status" class="processing-status hidden">
+                        <div class="status-steps">
+                            <div class="status-step" data-step="ingest">
+                                <span class="step-icon">📥</span>
+                                <span class="step-text">Ingesting alerts...</span>
+                            </div>
+                            <div class="status-step" data-step="correlate">
+                                <span class="step-icon">🔗</span>
+                                <span class="step-text">Correlating patterns...</span>
+                            </div>
+                            <div class="status-step" data-step="mitre">
+                                <span class="step-icon">🎯</span>
+                                <span class="step-text">Mapping MITRE ATT&CK...</span>
+                            </div>
+                            <div class="status-step" data-step="story">
+                                <span class="step-icon">🤖</span>
+                                <span class="step-text">Generating story...</span>
+                            </div>
+                            <div class="status-step" data-step="report">
+                                <span class="step-icon">📋</span>
+                                <span class="step-text">Building report...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Report Panel (Center) -->
+            <section class="report-panel">
+                <div id="welcome-screen" class="welcome-screen">
+                    <div class="welcome-content">
+                        <h2>🛡️ AI-Assisted Incident Investigation</h2>
+                        <p>Analyze security alerts, detect attack patterns, and generate comprehensive incident reports.</p>
+                        
+                        <div class="features">
+                            <div class="feature">
+                                <span class="feature-icon">🔗</span>
+                                <h3>Alert Correlation</h3>
+                                <p>Automatically groups related alerts into attack patterns</p>
+                            </div>
+                            <div class="feature">
+                                <span class="feature-icon">🎯</span>
+                                <h3>MITRE ATT&CK</h3>
+                                <p>Maps activities to MITRE ATT&CK tactics and techniques</p>
+                            </div>
+                            <div class="feature">
+                                <span class="feature-icon">🤖</span>
+                                <h3>AI Story Generation</h3>
+                                <p>Uses Google Gemini AI to create attack narratives</p>
+                            </div>
+                            <div class="feature">
+                                <span class="feature-icon">📋</span>
+                                <h3>Response Actions</h3>
+                                <p>Provides actionable recommendations for SOC teams</p>
+                            </div>
+                        </div>
+                        
+                        <div class="quick-start">
+                            <p><strong>Quick Start:</strong> Click "Load Sample Alerts" to try with demo data, then click "Investigate"</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="report-content" class="report-content hidden">
+                    <!-- Report Header -->
+                    <div class="report-header">
+                        <div class="report-title">
+                            <h2 id="report-id">Report</h2>
+                            <span id="report-severity" class="severity-badge">Medium</span>
+                        </div>
+                        <div class="report-meta">
+                            <span id="report-timestamp">Generated: --</span>
+                            <span id="report-alerts">0 alerts</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Severity Chart -->
+                    <div class="chart-container">
+                        <canvas id="severity-chart"></canvas>
+                    </div>
+                    
+                    <!-- MITRE Techniques -->
+                    <div class="mitre-section">
+                        <h3>🎯 MITRE ATT&CK Techniques</h3>
+                        <div id="mitre-techniques" class="technique-badges"></div>
+                    </div>
+                    
+                    <!-- Affected Assets -->
+                    <div class="assets-section">
+                        <h3>🖥️ Affected Assets</h3>
+                        <div id="affected-assets" class="asset-tags"></div>
+                    </div>
+                    
+                    <!-- Attack Story -->
+                    <div class="story-section">
+                        <h3>📖 Attack Story</h3>
+                        <div id="attack-story" class="story-content markdown-body"></div>
+                    </div>
+                    
+                    <!-- Response Actions -->
+                    <div class="actions-section">
+                        <h3>✅ Response Actions</h3>
+                        <div id="response-actions" class="action-checklist"></div>
+                    </div>
+                </div>
+                
+                <div id="error-display" class="error-display hidden">
+                    <div class="error-icon">⚠️</div>
+                    <h3>Error</h3>
+                    <p id="error-message"></p>
+                    <button id="error-dismiss" class="btn btn-outline">Dismiss</button>
+                </div>
+            </section>
+
+            <!-- History Panel (Right Sidebar) -->
+            <aside class="history-panel">
+                <div class="panel-header">
+                    <h2>📜 History</h2>
+                    <button id="refresh-history-btn" class="btn btn-icon" title="Refresh">
+                        🔄
+                    </button>
+                </div>
+                
+                <div id="history-list" class="history-list">
+                    <div class="history-empty">
+                        <p>No reports yet</p>
+                        <p class="hint">Run an investigation to create a report</p>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>
+                Powered by <a href="https://aistudio.google.com" target="_blank">Google Gemini AI</a> (FREE) |
+                <a href="https://attack.mitre.org" target="_blank">MITRE ATT&CK</a> Framework |
+                Built with Flask & Python
+            </p>
+        </footer>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
